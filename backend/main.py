@@ -15,6 +15,7 @@ app.add_middleware(
     allow_origins=[
         "http://localhost:5173",
         "http://127.0.0.1:5173"
+        "https://breif-ready-phi.vercel.app"
     ],
     allow_credentials=True,
     allow_methods=["*"],
@@ -186,7 +187,7 @@ def analyze_text(text):
             ["budget", "project cost", "₹", "$", "rupees"],
             "Project budget",
             "What is the approved project budget?"
-        ),
+        )
         (
             ["target audience", "for students", "for children",
              "for employees", "for businesses", "for professionals"],
