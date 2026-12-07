@@ -1,0 +1,161 @@
+/* Professional input and button styling */
+textarea,
+input {
+  font-family: inherit;
+}
+
+.request-box {
+  width: 100%;
+  min-height: 160px;
+  padding: 18px;
+  border: 1px solid #d8d0eb;
+  border-radius: 12px;
+  font-size: 15px;
+  line-height: 1.6;
+  box-sizing: border-box;
+  resize: vertical;
+}
+
+button {
+  padding: 12px 22px;
+  border: none;
+  border-radius: 10px;
+  background: #7653c5;
+  color: white;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+button:hover {
+  background: #6040a8;
+  transform: translateY(-1px);
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Better result spacing */
+.result-section {
+  margin-top: 30px;
+}
+
+.result-section h2 {
+  margin-bottom: 16px;
+}
+
+.result-card {
+  padding: 20px;
+  margin-bottom: 16px;
+  border: 1px solid #e8e3f3;
+  border-radius: 14px;
+  background: #ffffff;
+  line-height: 1.6;
+}
+/* Better spacing for action buttons */
+.input-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.input-footer button {
+  margin: 0;
+}
+
+.analyze-button {
+  display: block;
+  min-width: 190px;
+  margin: 18px auto 0;
+  padding: 14px 26px;
+  font-size: 16px;
+}
+
+/* Results heading */
+.results-heading {
+  margin-bottom: 24px;
+}
+
+.results-heading h2 {
+  margin-top: 12px;
+}
+
+/* Result cards layout */
+.result-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.result-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Result card category colors */
+.result-card.confirmed {
+  border-top: 4px solid #269b70;
+}
+
+.result-card.unclear {
+  border-top: 4px solid #d99a32;
+}
+
+.result-card.missing {
+  border-top: 4px solid #d65b65;
+}
+
+/* Individual findings */
+.finding {
+  padding: 12px 0;
+  border-bottom: 1px solid #eee9f7;
+}
+
+.finding:last-child {
+  border-bottom: none;
+}
+
+.finding p {
+  margin-top: 7px;
+  color: #766d86;
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+.question-item {
+  padding: 16px;
+  margin-bottom: 12px;
+  border: 1px solid #e8e3f3;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+/* Clear button */
+.clear-button {
+  background: #eee9f7;
+  color: #6040a8;
+}
+
+.clear-button:hover {
+  background: #e2d9f3;
+}
+
+/* Mobile responsive layout */
+@media (max-width: 750px) {
+  .result-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .navbar {
+    gap: 10px;
+  }
+
+  .hero h1 {
+    font-size: 32px;
+  }
+}
