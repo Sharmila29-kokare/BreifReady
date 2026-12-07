@@ -10,17 +10,19 @@ app = FastAPI(
     version="1.1.0"
 )
 
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=[
         "http://localhost:5173",
-        "http://127.0.0.1:5173"
-        "https://breif-ready-phi.vercel.app"
+        "http://127.0.0.1:5173",
+        "https://breif-ready-phi.vercel.app",
     ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
 
 
 class AnalyzeRequest(BaseModel):
