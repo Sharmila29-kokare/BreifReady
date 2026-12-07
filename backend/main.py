@@ -1,8 +1,13 @@
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import re
+
+
+# --------------------------------------------------
+# FASTAPI APPLICATION
+# --------------------------------------------------
 
 app = FastAPI(
     title="BriefReady API",
@@ -10,6 +15,10 @@ app = FastAPI(
     version="1.1.0"
 )
 
+
+# --------------------------------------------------
+# CORS CONFIGURATION
+# --------------------------------------------------
 
 app.add_middleware(
     CORSMiddleware,
@@ -24,147 +33,198 @@ app.add_middleware(
 )
 
 
+# --------------------------------------------------
+# REQUEST MODEL
+# --------------------------------------------------
 
 class AnalyzeRequest(BaseModel):
     request: str
 
 
+# --------------------------------------------------
+# REQUIREMENT KEYWORDS
+# --------------------------------------------------
+
 VAGUE_WORDS = [
-    "modern", "user-friendly", "user friendly", "easy",
-    "quickly", "fast", "secure", "attractive", "beautiful",
-    "good", "better", "simple", "scalable", "efficient",
-    "intuitive", "powerful", "advanced", "flexible",
-    "seamless", "affordable", "soon",
+    "modern",
+    "user-friendly",
+    "user friendly",
+    "easy",
+    "quickly",
+    "fast",
+    "secure",
+    "attractive",
+    "beautiful",
+    "good",
+    "better",
+    "simple",
+    "scalable",
+    "efficient",
+    "intuitive",
+    "powerful",
+    "advanced",
+    "flexible",
+    "seamless",
+    "affordable",
+    "soon",
     "as soon as possible"
 ]
 
 
+FEATURE_KEYWORDS = [
+    "product pages",
+    "checkout",
+    "shopping cart",
+    "product search",
+    "product catalogue",
+    "product catalog",
+    "login",
+    "registration",
+    "dashboard",
+    "payment gateway",
+    "user profile",
+    "search functionality",
+    "admin panel",
+    "reports",
+    "notifications"
+]
+
+
+# --------------------------------------------------
+# HELPER FUNCTIONS
+# --------------------------------------------------
+
+def add_unique(items, new_item):
+    """Add an item only if it is not already present."""
+
+    if not any(
+        item["text"].lower() == new_item["text"].lower()
+        for item in items
+    ):
+        items.append(new_item)
+
+
 def split_sentences(text):
+    """Split a project request into individual sentences."""
+
+    sentences = re.split(r"(?<=[.!?])\s+", text.strip())
+
     return [
-        s.strip()
-        for s in re.split(r'(?<=[.!?])\s+|\n+', text.strip())
-        if s.strip()
+        sentence.strip()
+        for sentence in sentences
+        if sentence.strip()
     ]
 
 
-def find_vague_words(text):
-    found = []
-    lower = text.lower()
+def find_vague_words(sentence):
+    """Identify vague words in a sentence."""
 
-    for word in VAGUE_WORDS:
-        if re.search(r'\b' + re.escape(word) + r'\b', lower):
-            found.append(word)
+    lower_sentence = sentence.lower()
 
-    return found
+    return [
+        word for word in VAGUE_WORDS
+        if re.search(
+            r"\b" + re.escape(word) + r"\b",
+            lower_sentence
+        )
+    ]
 
 
-def add_unique(items, item):
-    if not any(x["text"].lower() == item["text"].lower()
-               for x in items):
-        items.append(item)
-
+# --------------------------------------------------
+# REQUIREMENT CLASSIFICATION
+# --------------------------------------------------
 
 def classify_sentence(sentence, confirmed, unclear):
-    lower = sentence.lower()
-    vague = find_vague_words(sentence)
 
-    # Special handling for website descriptions
-    website_match = re.search(
-        r'\b(e-commerce|ecommerce|online store|shopping website)\b',
-        lower
-    )
+    lower_sentence = sentence.lower()
 
-    if website_match and vague:
+    vague_words = find_vague_words(sentence)
+
+    found_features = [
+        feature for feature in FEATURE_KEYWORDS
+        if feature in lower_sentence
+    ]
+
+    # Handle e-commerce requirements
+    if "e-commerce" in lower_sentence or "ecommerce" in lower_sentence:
+
         add_unique(confirmed, {
             "text": "E-commerce website",
             "evidence": sentence
         })
 
-        for word in vague:
-            if word in ["modern", "attractive", "beautiful"]:
-                description = word.capitalize() + " design"
-            elif word in ["easy", "simple", "user-friendly",
-                          "user friendly", "intuitive"]:
-                description = "Ease of use and navigation"
-            else:
-                description = word.capitalize() + " requirements"
-
+        if vague_words:
             add_unique(unclear, {
-                "text": description,
+                "text": "Design and user experience need clarification",
                 "evidence": sentence,
-                "reason": f"Contains vague wording: {word}"
+                "reason": (
+                    "The request contains vague terms such as "
+                    + ", ".join(vague_words)
+                    + ". Specific expectations are not defined."
+                )
             })
 
-        # Extract specific features from the same sentence
-        feature_patterns = [
-            (r'\bproduct pages?\b', "Product pages"),
-            (r'\bcheckout\b', "Checkout functionality"),
-            (r'\bshopping cart\b', "Shopping cart"),
-            (r'\bproduct search\b', "Product search"),
-            (r'\bproduct catalog(?:ue)?\b', "Product catalogue")
-        ]
-
-        for pattern, label in feature_patterns:
-            if re.search(pattern, lower):
-                add_unique(confirmed, {
-                    "text": label,
-                    "evidence": sentence
-                })
+        for feature in found_features:
+            add_unique(confirmed, {
+                "text": feature.title(),
+                "evidence": sentence
+            })
 
         return
 
-    # Split independent requirements joined by "and"
-    clauses = re.split(r'\s+and\s+', sentence, flags=re.IGNORECASE)
+    # Handle other feature requirements
+    for feature in found_features:
+        add_unique(confirmed, {
+            "text": feature.title(),
+            "evidence": sentence
+        })
 
-    for clause in clauses:
-        clause = clause.strip(" ,.;")
+    # Separate vague requirements from clear requirements
+    if vague_words:
 
-        if not clause:
-            continue
+        cleaned = sentence
 
-        vague_words = find_vague_words(clause)
-
-        if vague_words:
-            # Extract concrete feature when possible
-            feature = re.search(
-                r'\b(product pages?|checkout|shopping cart|'
-                r'login|registration|search|dashboard)\b',
-                clause,
-                re.IGNORECASE
+        for word in vague_words:
+            cleaned = re.sub(
+                re.escape(word),
+                "",
+                cleaned,
+                flags=re.IGNORECASE
             )
 
-            if feature:
-                add_unique(confirmed, {
-                    "text": feature.group(0).capitalize(),
-                    "evidence": sentence
-                })
+        cleaned = re.sub(r"\s+", " ", cleaned).strip(" ,.-")
 
-            for word in vague_words:
-                add_unique(unclear, {
-                    "text": clause,
-                    "evidence": sentence,
-                    "reason": "Contains vague wording: " + word
-                })
+        if cleaned:
+            add_unique(confirmed, {
+                "text": cleaned[0].upper() + cleaned[1:],
+                "evidence": sentence
+            })
 
-        else:
-            # Remove common introductory wording
-            cleaned = re.sub(
-                r'^(build|create|develop|make|it should have|'
-                r'it must have|the website should have|'
-                r'the system should have|should have)\s+',
-                '',
-                clause,
-                flags=re.IGNORECASE
-            ).strip()
+        add_unique(unclear, {
+            "text": sentence,
+            "evidence": sentence,
+            "reason": (
+                "Contains vague terms: "
+                + ", ".join(vague_words)
+                + ". More specific details are required."
+            )
+        })
 
-            if cleaned:
-                add_unique(confirmed, {
-                    "text": cleaned[0].upper() + cleaned[1:],
-                    "evidence": sentence
-                })
+    else:
+        # Avoid adding a duplicate feature as a full sentence
+        if not found_features:
+            add_unique(confirmed, {
+                "text": sentence,
+                "evidence": sentence
+            })
 
+
+# --------------------------------------------------
+# MAIN ANALYSIS FUNCTION
+# --------------------------------------------------
 
 def analyze_text(text):
+
     sentences = split_sentences(text)
 
     confirmed = []
@@ -172,40 +232,70 @@ def analyze_text(text):
     missing = []
     questions = []
 
+    # Classify the original request
     for sentence in sentences:
         classify_sentence(sentence, confirmed, unclear)
 
     lower_text = text.lower()
 
-    # General clarification decisions
+    # --------------------------------------------------
+    # GENERAL CLARIFICATION DECISIONS
+    # --------------------------------------------------
+
     decisions = [
         (
-            ["deadline", "delivery date", "launch date",
-             "timeline", "by 15", "by 20"],
+            [
+                "deadline",
+                "delivery date",
+                "launch date",
+                "timeline",
+                "by 15",
+                "by 20"
+            ],
             "Project deadline",
             "What is the expected project deadline or launch date?"
         ),
         (
-            ["budget", "project cost", "₹", "$", "rupees"],
+            [
+                "budget",
+                "project cost",
+                "₹",
+                "$",
+                "rupees"
+            ],
             "Project budget",
             "What is the approved project budget?"
-        )
+        ),
         (
-            ["target audience", "for students", "for children",
-             "for employees", "for businesses", "for professionals"],
+            [
+                "target audience",
+                "for students",
+                "for children",
+                "for employees",
+                "for businesses",
+                "for professionals"
+            ],
             "Target audience",
             "Who are the intended users or target audience?"
         ),
         (
-            ["android", "ios", "mobile app", "responsive",
-             "desktop application", "web application"],
+            [
+                "android",
+                "ios",
+                "mobile app",
+                "responsive",
+                "desktop application",
+                "web application"
+            ],
             "Device and platform support",
             "Which devices and platforms must be supported?"
         )
     ]
 
     for keywords, label, question in decisions:
-        if not any(k in lower_text for k in keywords):
+
+        if not any(keyword in lower_text for keyword in keywords):
+
             missing.append({
                 "text": label + " — To be confirmed",
                 "evidence": "",
@@ -217,41 +307,39 @@ def analyze_text(text):
                 "priority": "High"
             })
 
-    # E-commerce clarification decisions
-    ecommerce_words = [
-        "e-commerce", "ecommerce",
-        "online store", "shopping website"
-    ]
+    # --------------------------------------------------
+    # E-COMMERCE SPECIFIC CLARIFICATIONS
+    # --------------------------------------------------
 
-    if any(word in lower_text for word in ecommerce_words):
+    if "e-commerce" in lower_text or "ecommerce" in lower_text:
+
         ecommerce_decisions = [
             (
-                ["upi", "credit card", "debit card",
-                 "cash on delivery", "payment gateway",
-                 "payment methods", "paypal"],
+                ["payment", "upi", "credit card", "debit card"],
                 "Payment methods",
                 "Which payment methods should the website support?"
             ),
             (
                 ["shipping", "delivery", "courier"],
                 "Shipping and delivery",
-                "What shipping and delivery rules should apply?"
+                "What shipping and delivery options are required?"
             ),
             (
-                ["inventory", "stock management",
-                 "product management"],
+                ["inventory", "stock management", "product stock"],
                 "Product inventory",
-                "How should product stock and inventory be managed?"
+                "How should product inventory and stock be managed?"
             ),
             (
                 ["return", "refund", "exchange"],
                 "Returns and refunds",
-                "What should the return, refund and exchange policy be?"
+                "What return, refund and exchange policies are required?"
             )
         ]
 
         for keywords, label, question in ecommerce_decisions:
-            if not any(k in lower_text for k in keywords):
+
+            if not any(keyword in lower_text for keyword in keywords):
+
                 missing.append({
                     "text": label + " — To be confirmed",
                     "evidence": "",
@@ -263,81 +351,127 @@ def analyze_text(text):
                     "priority": "Medium"
                 })
 
-    # Generate project brief
-    brief_lines = [
-        "PROJECT BRIEF",
-        "",
-        "ORIGINAL CLIENT REQUEST",
-        text,
-        "",
-        "CONFIRMED REQUIREMENTS"
-    ]
+    # --------------------------------------------------
+    # GENERATE PROJECT BRIEF
+    # --------------------------------------------------
 
-    if confirmed:
-        for item in confirmed:
-            brief_lines.append("- " + item["text"])
-    else:
-        brief_lines.append("- No confirmed requirements identified.")
+    confirmed_text = (
+        "\n".join(
+            "- " + item["text"]
+            for item in confirmed
+        )
+        if confirmed
+        else "- No confirmed requirements identified."
+    )
 
-    brief_lines.extend(["", "UNCLEAR REQUIREMENTS"])
+    unclear_text = (
+        "\n".join(
+            "- " + item["text"]
+            for item in unclear
+        )
+        if unclear
+        else "- No unclear requirements identified."
+    )
 
-    if unclear:
-        for item in unclear:
-            brief_lines.append(
-                "- " + item["text"] + " — To be clarified"
-            )
-    else:
-        brief_lines.append("- None identified.")
+    missing_text = (
+        "\n".join(
+            "- " + item["text"]
+            for item in missing
+        )
+        if missing
+        else "- No missing requirements identified."
+    )
 
-    brief_lines.extend(["", "MISSING DECISIONS"])
+    brief = f"""
+PROJECT BRIEF
+=============
 
-    if missing:
-        for item in missing:
-            brief_lines.append("- " + item["text"])
-    else:
-        brief_lines.append("- None identified.")
+Original Client Request:
+{text}
 
-    brief_lines.extend([
-        "",
-        "Note: Unclear and missing items must be confirmed by the client."
-    ])
+CONFIRMED REQUIREMENTS
+----------------------
+{confirmed_text}
 
-    # Deliverables checklist
+UNCLEAR REQUIREMENTS
+--------------------
+{unclear_text}
+
+MISSING REQUIREMENTS
+--------------------
+{missing_text}
+
+NOTE:
+All unresolved requirements must be confirmed with the client
+before final development planning.
+"""
+
+    # --------------------------------------------------
+    # DELIVERABLES CHECKLIST
+    # --------------------------------------------------
+
     checklist = [
-        "Review the original client request.",
-        "Confirm extracted requirements with the client."
+        "Finalize and approve project requirements",
+        "Confirm project budget and timeline",
+        "Finalize target audience and supported platforms",
+        "Prepare UI/UX design and wireframes",
+        "Develop the required application features",
+        "Perform testing and bug fixing",
+        "Deploy the completed project",
+        "Prepare project documentation"
     ]
 
-    for item in confirmed:
-        checklist.append("Review and implement: " + item["text"])
+    # --------------------------------------------------
+    # PRIORITIZE CLIENT QUESTIONS
+    # --------------------------------------------------
 
-    checklist.append("Resolve all unclear and missing decisions.")
+    priority_order = {
+        "High": 1,
+        "Medium": 2,
+        "Low": 3
+    }
+
+    questions.sort(
+        key=lambda item: priority_order.get(
+            item["priority"], 4
+        )
+    )
+
+    # --------------------------------------------------
+    # FINAL RESPONSE
+    # --------------------------------------------------
 
     return {
         "original_request": text,
         "confirmed": confirmed,
         "unclear": unclear,
         "missing": missing,
-        "brief": "\n".join(brief_lines),
+        "brief": brief.strip(),
         "checklist": checklist,
         "questions": questions
     }
 
 
+# --------------------------------------------------
+# API ROUTES
+# --------------------------------------------------
+
 @app.get("/")
 def home():
+
     return {
-        "message": "BriefReady API is running!",
-        "status": "success"
+        "message": "Welcome to BriefReady API",
+        "status": "running",
+        "version": "1.1.0"
     }
 
 
 @app.post("/analyze")
 def analyze(request: AnalyzeRequest):
+
     if not request.request.strip():
-        raise HTTPException(
-            status_code=400,
-            detail="Please provide a project request."
-        )
+        return {
+            "error": "Please provide a project request."
+        }
 
     return analyze_text(request.request)
